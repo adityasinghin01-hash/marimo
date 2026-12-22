@@ -36,9 +36,13 @@ def is_github_src(url: str, ext: str) -> bool:
 
 
 def get_github_src_url(url: str) -> str:
+    parsed = urllib.parse.urlparse(url)
+    # Already a direct link; private files need its query token
+    if parsed.hostname == "raw.githubusercontent.com":
+        return url
+
     # Change hostname to raw.githubusercontent.com
-    path = urllib.parse.urlparse(url).path
-    path = path.replace("/blob/", "/", 1)
+    path = re.sub(r"^(/[^/]+/[^/]+)/(?:blob|raw)/", r"\1/", parsed.path)
     return f"https://raw.githubusercontent.com{path}"
 
 
@@ -264,7 +268,7 @@ class GitHubSourceReader(FileReader):
         response = requests.get(url, headers=USER_AGENT_HEADER)
         response.raise_for_status()
         content = response.text()
-        return content, os.path.basename(url)
+        return content, os.path.basename(urllib.parse.urlparse(url).path)
 
 
 class GistSourceReader(FileReader):

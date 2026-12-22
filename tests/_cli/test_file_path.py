@@ -20,6 +20,7 @@ from marimo._cli.files.file_path import (
     StaticNotebookReader,
     _create_tmp_file_from_content,
     get_gist_src_url,
+    get_github_src_url,
     is_gist_src,
     is_github_src,
     validate_name,
@@ -390,6 +391,43 @@ def test_github_source_reader_different_extensions():
             content, filename = reader.read(url)
             assert content == "content"
             assert filename in ["example.py", "README.md"]
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (
+            "https://github.com/owner/repo/blob/main/nb.py",
+            "https://raw.githubusercontent.com/owner/repo/main/nb.py",
+        ),
+        (
+            "https://github.com/owner/repo/raw/refs/heads/main/nb.py",
+            "https://raw.githubusercontent.com/owner/repo/refs/heads/main/nb.py",
+        ),
+        (
+            "https://github.com/owner/repo/blob/main/raw/blob/nb.py",
+            "https://raw.githubusercontent.com/owner/repo/main/raw/blob/nb.py",
+        ),
+        (
+            "https://raw.githubusercontent.com/owner/repo/main/blob/nb.py",
+            "https://raw.githubusercontent.com/owner/repo/main/blob/nb.py",
+        ),
+    ],
+)
+def test_get_github_src_url(url: str, expected: str) -> None:
+    assert get_github_src_url(url) == expected
+
+
+def test_github_source_reader_keeps_private_file_token() -> None:
+    url = (
+        "https://raw.githubusercontent.com/owner/repo/main/README.md?token=abc"
+    )
+    with patch("marimo._utils.requests.get") as mock_get:
+        mock_get.return_value = Response(200, b"content", {})
+        _, filename = GitHubSourceReader().read(url)
+
+    assert mock_get.call_args.args[0] == url
+    assert filename == "README.md"
 
 
 def test_local_file_reader_with_spaces(tmp_path: Path):
